@@ -1,25 +1,44 @@
 "use client";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { TrendingUp, Calculator, Calendar, Loader2 } from "lucide-react";
+import { TrendingUp, Calculator, Calendar, Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 export default function History() {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchReports = async () => {
+    const { data } = await supabase
+      .from("reports")
+      .select("*")
+      .order("created_at", { ascending: false });
+    
+    if (data) setReports(data);
+    setLoading(false);
+  };
+
   useEffect(() => {
-    async function fetchReports() {
-      const { data } = await supabase
-        .from("reports")
-        .select("*")
-        .order("created_at", { ascending: false });
-      
-      if (data) setReports(data);
-      setLoading(false);
-    }
     fetchReports();
   }, []);
+
+  // Функция удаления записи
+  const handleDelete = async (id: number) => {
+    const isConfirmed = confirm("Вы действительно хотите удалить эту запись?");
+    if (!isConfirmed) return;
+
+    const { error } = await supabase
+      .from("reports")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      alert("Ошибка при удалении: " + error.message);
+    } else {
+      // Обновляем список локально, чтобы не перезагружать всю страницу
+      setReports(reports.filter(report => report.id !== id));
+    }
+  };
 
   // Расчет итогов месяца
   const currentMonth = new Date().getMonth();
@@ -68,17 +87,25 @@ export default function History() {
           <div className="text-center py-10 text-gray-400 italic">Записей пока нет</div>
         ) : (
           reports.map((report) => (
-            <div key={report.id} className="bg-white border border-gray-100 rounded-2xl p-4 flex justify-between items-center shadow-sm">
-              <div>
+            <div key={report.id} className="bg-white border border-gray-100 rounded-2xl p-4 flex justify-between items-center shadow-sm relative group">
+              <div className="flex-1">
                 <div className="text-xs font-bold text-blue-500 mb-1">
                   {new Date(report.created_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
                 </div>
-                <div className="text-xl font-black text-gray-800">+{report.profit.toLocaleString()} сом</div>
+                <div className="text-xl font-black text-gray-800">+{Number(report.profit).toLocaleString()} сом</div>
+                <div className="flex gap-2 mt-1">
+                  <div className="text-[10px] bg-gray-50 px-2 py-0.5 rounded text-gray-500 font-medium border border-gray-100">Нал: {Number(report.cash_evening).toLocaleString()}</div>
+                  <div className="text-[10px] bg-gray-50 px-2 py-0.5 rounded text-gray-500 font-medium border border-gray-100">Мбанк: {Number(report.mbank).toLocaleString()}</div>
+                </div>
               </div>
-              <div className="text-right flex flex-col gap-1">
-                <div className="text-[10px] bg-gray-50 px-2 py-1 rounded text-gray-500 font-medium">Нал: {Number(report.cash_evening).toLocaleString()}</div>
-                <div className="text-[10px] bg-gray-50 px-2 py-1 rounded text-gray-500 font-medium">Мбанк: {Number(report.mbank).toLocaleString()}</div>
-              </div>
+              
+              {/* Кнопка удаления */}
+              <button 
+                onClick={() => handleDelete(report.id)}
+                className="ml-4 p-3 text-gray-300 hover:text-red-500 active:text-red-600 transition-colors"
+              >
+                <Trash2 size={20} />
+              </button>
             </div>
           ))
         )}
